@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#174ea6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>Modern Public School — Result App</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172033}
+header{background:linear-gradient(135deg,#123b88,#1769d1);color:#fff;padding:22px 18px}
+header h1{margin:0;font-size:22px}header p{margin:6px 0 0;font-size:12px;opacity:.9}
+main{max-width:1050px;margin:auto;padding:16px}.card{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 3px 14px #00000012}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+label{font-size:12px;font-weight:700;display:block;margin-bottom:5px}input,select,button{width:100%;padding:10px;border:1px solid #ccd5e3;border-radius:8px;font-size:14px}
+button{background:#174ea6;color:white;border:0;font-weight:700;cursor:pointer}.secondary{background:#e8eef9;color:#174ea6}.danger{background:#b42318}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{width:auto}
+.subject{display:grid;grid-template-columns:1fr 120px 70px;gap:8px;margin:7px 0}.muted{color:#68758a;font-size:12px}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #d7deea;padding:8px;text-align:left;font-size:13px}th{background:#edf3ff}
+#students{overflow:auto}.badge{display:inline-block;background:#e9f1ff;color:#174ea6;padding:5px 9px;border-radius:20px;font-size:12px}
+@media print{header, .no-print{display:none!important}body{background:white}.card{box-shadow:none;border:0}}
+</style>
+</head>
+<body>
+<header><h1>MODERN PUBLIC SCHOOL</h1><p>Haldivita Chowk, Bhotor, P.O. Panjipara, Dist. Uttar Dinajpur, P.S. Goalpokher, PIN 733208</p></header>
+<main>
+<div class="card">
+<h2>Result / Report Card</h2>
+<p class="muted">CBSE Board • English Medium • Nursery to VIII</p>
+<div class="grid">
+<div><label>Exam</label><input id="exam" placeholder="e.g. 3rd Terminal Examination"></div>
+<div><label>Session</label><input id="session" value="2026-27"></div>
+<div><label>Class</label><select id="class"></select></div>
+<div><label>Section</label><input id="section" placeholder="A"></div>
+</div>
+</div>
+
+<div class="card">
+<h3>Student Details</h3>
+<div class="grid">
+<div><label>Name</label><input id="name"></div>
+<div><label>Roll No.</label><input id="roll"></div>
+</div>
+</div>
+
+<div class="card">
+<h3>Subjects</h3>
+<div id="subjects"></div>
+<div class="row no-print">
+<button onclick="addSubject()">+ Add Subject</button>
+<button class="secondary" onclick="saveStudent()">Save Result</button>
+<button class="secondary" onclick="clearForm()">Clear</button>
+</div>
+</div>
+
+<div class="card">
+<h3>Saved Results <span id="count" class="badge">0</span></h3>
+<div id="students"></div>
+<div class="row no-print" style="margin-top:10px">
+<button onclick="printResult()">Print / Save PDF</button>
+<button class="danger" onclick="clearAll()">Delete All Saved Results</button>
+</div>
+</div>
+</main>
+<script>
+const classes=["Nursery","LKG","UKG","I","II","III","IV","V","VI","VII","VIII"];
+let data=JSON.parse(localStorage.getItem("mps_results")||"[]");
+let subjects=["English","Mathematics","Science","Hindi","Social Studies","Computer","Urdu","General Knowledge"];
+const cls=document.getElementById("class");
+classes.forEach(x=>{let o=document.createElement("option");o.textContent=x;cls.appendChild(o)});
+function renderSubjects(){
+ const box=document.getElementById("subjects"); box.innerHTML="";
+ subjects.forEach((s,i)=>{box.innerHTML+=`<div class="subject"><input value="${s}" data-s="${i}"><input type="number" min="0" max="100" placeholder="Marks" data-m="${i}"><button class="secondary" onclick="removeSubject(${i})">×</button></div>`});
+}
+function addSubject(){subjects.push("New Subject");renderSubjects()}
+function removeSubject(i){subjects.splice(i,1);renderSubjects()}
+function saveStudent(){
+ const name=document.getElementById("name").value.trim(); if(!name){alert("Student name required.");return}
+ let rows=[...document.querySelectorAll(".subject")].map(r=>({subject:r.children[0].value,marks:Number(r.children[1].value)||0}));
+ let total=rows.reduce((a,b)=>a+b.marks,0), max=rows.length*100;
+ data.push({name,roll:document.getElementById("roll").value,class:cls.value,section:document.getElementById("section").value,exam:document.getElementById("exam").value,session:document.getElementById("session").value,rows,total,max});
+ localStorage.setItem("mps_results",JSON.stringify(data)); renderSaved(); alert("Result saved.");
+}
+function renderSaved(){
+ document.getElementById("count").textContent=data.length;
+ if(!data.length){document.getElementById("students").innerHTML='<p class="muted">No results saved yet.</p>';return}
+ let groups={}; data.forEach((x,i)=>(groups[x.class]??=[]).push({...x,i}));
+ let html="";
+ Object.keys(groups).forEach(c=>{
+  let arr=groups[c].slice().sort((a,b)=>b.total-a.total);
+  html+=`<h4>${c} — Rank List</h4><table><tr><th>Rank</th><th>Name</th><th>Roll</th><th>Total</th><th>Action</th></tr>`;
+  arr.forEach((x,j)=>html+=`<tr><td>${j+1}</td><td>${x.name}</td><td>${x.roll}</td><td>${x.total}/${x.max}</td><td><button onclick="removeOne(${x.i})">Delete</button></td></tr>`);
+  html+="</table>";
+ }); document.getElementById("students").innerHTML=html;
+}
+function removeOne(i){data.splice(i,1);localStorage.setItem("mps_results",JSON.stringify(data));renderSaved()}
+function clearAll(){if(confirm("Delete all saved results?")){data=[];localStorage.removeItem("mps_results");renderSaved()}}
+function clearForm(){document.getElementById("name").value="";document.getElementById("roll").value="";document.getElementById("section").value=""}
+function printResult(){window.print()}
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+renderSubjects();renderSaved();
+</script>
+</body>
+</html>
